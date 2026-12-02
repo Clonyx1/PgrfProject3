@@ -24,7 +24,7 @@ public final class Toolbar extends JPanel {
 
     private final Button resetButton;
     private final Button shapesButton;
-    private final Button cameraButton;
+    private final CheckBox cameraCheckbox;
     private final CheckBox axesCheckBox;
     private final JPopupMenu shapesPopup;
     private final JPanel shapeOptionsPanel = new JPanel();
@@ -56,9 +56,11 @@ public final class Toolbar extends JPanel {
         shapesControl.add(shapesButton, BorderLayout.CENTER);
         controls.add(shapesControl);
 
-        cameraButton = new Button("Perspektivní projekce", false);
-        cameraButton.setToolTipText("Nastavení projekce");
-        controls.add(cameraButton);
+        cameraCheckbox = new CheckBox("Perspektivní projekce");
+        cameraCheckbox.setSelected(true);
+        
+        cameraCheckbox.setToolTipText("Nastavení projekce");
+        controls.add(cameraCheckbox);
 
         axesCheckBox = new CheckBox("Osy");
         axesCheckBox.setFont(axesCheckBox.getFont().deriveFont(Font.BOLD, 12f));
@@ -116,8 +118,8 @@ public final class Toolbar extends JPanel {
         return shapesButton;
     }
 
-    public Button getCameraButton() {
-        return cameraButton;
+    public CheckBox getCameraCheckbox() {
+        return cameraCheckbox;
     }
 
     public Button getResetButton() {

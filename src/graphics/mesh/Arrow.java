@@ -25,5 +25,4 @@ public class Arrow extends Solid {
                         5, 6,
                         6, 0));
     }
-
 }

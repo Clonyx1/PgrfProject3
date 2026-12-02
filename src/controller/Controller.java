@@ -18,10 +18,13 @@ import javax.swing.event.PopupMenuListener;
 
 import graphics.mesh.Arrow;
 import graphics.mesh.Cube;
+import graphics.mesh.Solid;
 import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.WireframeMeshRenderer;
 import transforms.Camera;
 import transforms.Mat4;
+import transforms.Mat4OrthoRH;
+import transforms.Mat4PerspRH;
 import transforms.Mat4RotZ;
 import transforms.Mat4Transl;
 import transforms.Point3D;
@@ -32,8 +35,9 @@ import static javax.swing.KeyStroke.getKeyStroke;
 
 public class Controller {
     private static final List<String> SHAPE_NAMES = List.of("Šipka", "Krychle");
-    private final Arrow arrow = new Arrow();
-    private final Cube cube = new Cube();
+    private Arrow arrow = new Arrow();
+    private Cube cube = new Cube();
+    private Solid selectedSolid = null;
 
     private final Canvas canvas;
     private final Toolbar toolbar;
@@ -107,13 +111,7 @@ public class Controller {
     private void registerToolbarActions() {
         toolbar.getResetButton().addActionListener(_ -> resetScene());
         toolbar.getShapesButton().addActionListener(_ -> showShapesMenu());
-        toolbar.getCameraButton().addActionListener(e -> {
-            // TODO (cvičení 10): Přepínejte mezi perspektivní (Mat4PerspRH) a pravoúhlou
-            // (Mat4OrthoRH) projekcí.
-            // TODO (cvičení 10): Nastavte parametry projekce podle rozměrů canvasu a
-            // aktualizujte popisek tlačítka.
-            render();
-        });
+        toolbar.getCameraCheckbox().addActionListener(_ -> render());
 
         toolbar.getAxesCheckBox().addActionListener(_ -> render());
 
@@ -124,23 +122,14 @@ public class Controller {
         canvas.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
-                // TODO (cvičení 10): Implementujte pohyb kamery pomocí kláves W/S/A/D (vpřed,
-                // vzad, vlevo, vpravo).
-                // TODO (cvičení 10): Klávesami Q/E otáčejte kameru doleva a doprava změnou
-                // azimutu.
-                // TODO (cvičení 10): Klávesami SHIFT/CTRL pohybujte kamerou nahoru a dolů.
-                // TODO (cvičení 10): Umožněte posunutí, otočení a změnu měřítka vybraného
-                // tělesa.
-                // BONUS (cvičení 10): Přidejte přepínání mezi globálními a lokálními
-                // transformacemi.
-            }
-
-            @Override
-            public void keyReleased(KeyEvent e) {
-                // TODO (cvičení 10): Ukončete pohyb kamery při uvolnění příslušné klávesy,
-                // pokud používáte průběžné ovládání.
+                if (cameraController.handleKeyPressed(e.getKeyCode())) {
+                    render();
+                }
             }
         });
+
+        canvas.addMouseMotionListener(cameraController);
+        canvas.addMouseListener(cameraController);
 
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -150,23 +139,7 @@ public class Controller {
             }
 
             @Override
-            public void mousePressed(MouseEvent e) {
-                // TODO (cvičení 10): Uložte počáteční polohu myši pro následný výpočet jejího
-                // pohybu.
-                canvas.requestFocusInWindow();
-            }
-
-            @Override
-            public void mouseReleased(MouseEvent e) {
-                // TODO (cvičení 10): Ukončete případné tažení myší.
-            }
-
-            @Override
             public void mouseDragged(MouseEvent e) {
-                // TODO (cvičení 10): Vypočítejte změnu polohy myši a upravte azimut a zenit
-                // kamery.
-                // TODO (cvičení 10): Aktualizujte poslední polohu myši a znovu vykreslete
-                // scénu.
                 // BONUS (cvičení 10): Umožněte transformaci aktivního tělesa tažením za gizmo.
             }
         };
@@ -195,15 +168,17 @@ public class Controller {
     }
 
     /*
-     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Rendering
-     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Rendering =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
      */
 
     private void render() {
         canvas.clear();
 
         Camera camera = cameraController.getCamera();
-        Mat4 projection = cameraController.getProjection();
+        double aspect = 1.0;
+        Mat4 projection = toolbar.getCameraCheckbox().isSelected()
+            ? new Mat4PerspRH(Math.toRadians(60.0), aspect, 0.1, 100.0)
+            : new Mat4OrthoRH(2.0 * aspect, 2.0, 0.1, 100.0);
 
         // Draw the arrow only when its checkbox is selected.
         if (toolbar.getArrowCheckBox().isSelected()) {
@@ -244,11 +219,14 @@ public class Controller {
     }
 
     private void resetScene() {
-        toolbar.getShapeOptions().values().forEach(option -> option.setSelected(false));
+        toolbar.getShapeOptions().values().forEach(option -> option.setSelected(true));
         toolbar.getAxesCheckBox().setSelected(false);
 
         // TODO (cvičení 10): Obnovte výchozí kameru, projekci a transformace těles.
-        // Zrušte aktivní výběr.
+        selectedSolid = null;
+        cameraController.reset();
+        arrow = new Arrow();
+        cube = new Cube();
 
         render();
     }
