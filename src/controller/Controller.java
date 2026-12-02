@@ -17,8 +17,10 @@ import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
 import graphics.mesh.Arrow;
+import graphics.mesh.Cone;
 import graphics.mesh.Cube;
 import graphics.mesh.Solid;
+import graphics.mesh.Sphere;
 import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.WireframeMeshRenderer;
 import transforms.Camera;
@@ -34,9 +36,11 @@ import static javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW;
 import static javax.swing.KeyStroke.getKeyStroke;
 
 public class Controller {
-    private static final List<String> SHAPE_NAMES = List.of("Šipka", "Krychle");
+    private static final List<String> SHAPE_NAMES = List.of("Šipka", "Krychle", "Kužel", "Koule");
     private Arrow arrow = new Arrow();
     private Cube cube = new Cube();
+    private Cone cone = new Cone();
+    private Sphere sphere = new Sphere();
     private Solid selectedSolid = null;
 
     private final Canvas canvas;
@@ -175,7 +179,7 @@ public class Controller {
         canvas.clear();
 
         Camera camera = cameraController.getCamera();
-        double aspect = 1.0;
+        double aspect = (double) canvas.getWidth() / canvas.getHeight();
         Mat4 projection = toolbar.getCameraCheckbox().isSelected()
             ? new Mat4PerspRH(Math.toRadians(60.0), aspect, 0.1, 100.0)
             : new Mat4OrthoRH(2.0 * aspect, 2.0, 0.1, 100.0);
@@ -190,10 +194,21 @@ public class Controller {
             // Rotate the cube 45 degrees around Z, then move it 0.85 units along negative
             // Y.
             Mat4 cubeModel = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -0.85, 0.0));
-            meshRenderer.renderTransformed(cube, cubeModel, camera, projection, Color.orange.getRGB());
+            meshRenderer.renderTransformed(cube, cubeModel, camera, projection, Color.white.getRGB());
         }
-        // TODO (cvičení 10): Rozšiřte scénu alespoň o tři různá tělesa z každé skupiny
-        // a respektujte jejich viditelnost.
+
+        //Draw the cone only when its option in the Shapes menu is selected.
+        if(toolbar.getConeCheckBox().isSelected()) {
+            // Rotate the cone 45 degrees around Z, then move it 0.85 units along positive Y.
+            Mat4 coneModel = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, 0.85, 0.0));
+            meshRenderer.renderTransformed(cone, coneModel, camera, projection, Color.white.getRGB());
+        }
+
+        if(toolbar.getSphereCheckBox().isSelected()) {
+            Mat4 sphereModel = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.85, 0.0, 0.0));
+            meshRenderer.renderTransformed(sphere, sphereModel, camera, projection, Color.white.getRGB());
+        }
+
         // TODO (cvičení 10): Aplikujte modelovací, pohledovou a projekční matici. Po
         // perspektivním dělení převeďte vrcholy do NDC.
         if (toolbar.getAxesCheckBox().isSelected()) {
@@ -225,8 +240,11 @@ public class Controller {
         // TODO (cvičení 10): Obnovte výchozí kameru, projekci a transformace těles.
         selectedSolid = null;
         cameraController.reset();
+        toolbar.getCameraCheckbox().setSelected(true);
         arrow = new Arrow();
         cube = new Cube();
+        cone = new Cone();
+        sphere = new Sphere();
 
         render();
     }

@@ -142,6 +142,14 @@ public final class Toolbar extends JPanel {
         return shapeOptions.get("Krychle");
     }
 
+    public CheckBox getConeCheckBox() {
+        return shapeOptions.get("Kužel");
+    }
+
+    public CheckBox getSphereCheckBox() {
+        return shapeOptions.get("Koule");
+    }
+
     @Override
     public Dimension getPreferredSize() {
         Dimension preferredSize = super.getPreferredSize();
