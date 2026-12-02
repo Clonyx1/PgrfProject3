@@ -132,6 +132,14 @@ public final class Toolbar extends JPanel {
         return shapesPopup;
     }
 
+    public CheckBox getArrowCheckBox() {
+        return shapeOptions.get("Šipka");
+    }
+
+    public CheckBox getCubeCheckBox() {
+        return shapeOptions.get("Krychle");
+    }
+
     @Override
     public Dimension getPreferredSize() {
         Dimension preferredSize = super.getPreferredSize();

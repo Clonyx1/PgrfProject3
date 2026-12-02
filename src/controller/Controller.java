@@ -1,7 +1,6 @@
 package controller;
 
 import view.Canvas;
-import view.gui.CheckBox;
 import view.gui.Toolbar;
 
 import java.awt.Color;
@@ -10,7 +9,6 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.AbstractAction;
@@ -20,12 +18,12 @@ import javax.swing.event.PopupMenuListener;
 
 import graphics.mesh.Arrow;
 import graphics.mesh.Cube;
-import graphics.mesh.Solid;
 import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.WireframeMeshRenderer;
-import graphics.viewport.Viewport;
 import transforms.Camera;
 import transforms.Mat4;
+import transforms.Mat4RotZ;
+import transforms.Mat4Transl;
 import transforms.Point3D;
 
 import static java.awt.event.KeyEvent.VK_C;
@@ -34,12 +32,12 @@ import static javax.swing.KeyStroke.getKeyStroke;
 
 public class Controller {
     private static final List<String> SHAPE_NAMES = List.of("Šipka", "Krychle");
-    private final List<Solid> solids;
+    private final Arrow arrow = new Arrow();
+    private final Cube cube = new Cube();
 
     private final Canvas canvas;
     private final Toolbar toolbar;
 
-    private final Viewport viewport;
     private final WireframeMeshRenderer meshRenderer;
 
     private final CameraController cameraController;
@@ -55,13 +53,8 @@ public class Controller {
 
         cameraController = new CameraController(canvas, this::render, 0.1, 100.0);
 
-        this.solids = new ArrayList<>();
-        // Add solids here
-        this.solids.add(new Arrow());
-        this.solids.add(new Cube());
-
-        this.viewport = new Viewport(canvas.getWidth(), canvas.getHeight());
-        this.meshRenderer = new WireframeMeshRenderer(new GraphicsLineRasterizer(canvas.getRaster()), canvas.getWidth(), canvas.getHeight());
+        this.meshRenderer = new WireframeMeshRenderer(new GraphicsLineRasterizer(canvas.getRaster()), canvas.getWidth(),
+                canvas.getHeight());
     }
 
     /*
@@ -96,6 +89,8 @@ public class Controller {
     private void registerShapeOptions() {
         for (String name : SHAPE_NAMES) {
             toolbar.registerShapeOption(name);
+
+            toolbar.getShapeOptions().get(name).setSelected(true);
         }
     }
 
@@ -122,13 +117,7 @@ public class Controller {
 
         toolbar.getAxesCheckBox().addActionListener(_ -> render());
 
-        for (CheckBox option : toolbar.getShapeOptions().values()) {
-            option.addActionListener(e -> {
-                // TODO (cvičení 10): Podle stavu checkboxu zobrazte nebo skryjte odpovídající
-                // těleso či kubiku.
-                render();
-            });
-        }
+        toolbar.getShapeOptions().values().forEach(option -> option.addActionListener(_ -> render()));
     }
 
     private void registerInputListeners() {
@@ -216,16 +205,22 @@ public class Controller {
         Camera camera = cameraController.getCamera();
         Mat4 projection = cameraController.getProjection();
 
-        meshRenderer.render(solids, viewport, Color.WHITE);
+        // Draw the arrow only when its checkbox is selected.
+        if (toolbar.getArrowCheckBox().isSelected()) {
+            meshRenderer.renderTransformed(arrow, camera, projection, Color.white.getRGB());
+        }
 
+        // Draw the cube only when its option in the Shapes menu is selected.
+        if (toolbar.getCubeCheckBox().isSelected()) {
+            // Rotate the cube 45 degrees around Z, then move it 0.85 units along negative
+            // Y.
+            Mat4 cubeModel = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -0.85, 0.0));
+            meshRenderer.renderTransformed(cube, cubeModel, camera, projection, Color.orange.getRGB());
+        }
         // TODO (cvičení 10): Rozšiřte scénu alespoň o tři různá tělesa z každé skupiny
         // a respektujte jejich viditelnost.
         // TODO (cvičení 10): Aplikujte modelovací, pohledovou a projekční matici. Po
         // perspektivním dělení převeďte vrcholy do NDC.
-        // TODO (cvičení 10): Implementujte přísné ořezávání hran v homogenních
-        // souřadnicích před perspektivním dělením.
-        // TODO (cvičení 10): Podle stavu checkboxu vykreslete osy X (červená), Y
-        // (zelená) a Z (modrá).
         if (toolbar.getAxesCheckBox().isSelected()) {
             meshRenderer.renderLine(new Point3D(-1.1, 0.0, 0.0), new Point3D(1.1, 0.0, 0.0), camera, projection,
                     Color.red.getRGB());
