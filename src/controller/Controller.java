@@ -9,6 +9,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.AbstractAction;
@@ -19,35 +20,42 @@ import javax.swing.event.PopupMenuListener;
 import graphics.mesh.Arrow;
 import graphics.mesh.Cone;
 import graphics.mesh.Cube;
+import graphics.mesh.Curve;
 import graphics.mesh.Solid;
 import graphics.mesh.Sphere;
 import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.WireframeMeshRenderer;
 import transforms.Camera;
 import transforms.Mat4;
+import transforms.Mat4Identity;
 import transforms.Mat4OrthoRH;
 import transforms.Mat4PerspRH;
 import transforms.Mat4RotZ;
 import transforms.Mat4Transl;
 import transforms.Point3D;
+import transforms.Vec3D;
 
 import static java.awt.event.KeyEvent.VK_C;
 import static javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW;
 import static javax.swing.KeyStroke.getKeyStroke;
 
 public class Controller {
-    private static final List<String> SHAPE_NAMES = List.of("Šipka", "Krychle", "Kužel", "Koule");
-    private Arrow arrow = new Arrow();
-    private Cube cube = new Cube();
-    private Cone cone = new Cone();
-    private Sphere sphere = new Sphere();
-    private Solid selectedSolid = null;
+    // solids
+    private static final List<String> SHAPE_NAMES = List.of("Šipka", "Krychle", "Kužel", "Koule", "Coonsova křivka",
+            "Fergusonova křivka", "Bézierova křivka");
+    private static final int SOLID_COLOR = Color.WHITE.getRGB();
+    private static final int SELECTED_SOLID_COLOR = Color.YELLOW.getRGB();
+    private List<Solid> solids = new ArrayList<>();
+    private List<Solid> selectedSolids = new ArrayList<>();
 
+    // view
     private final Canvas canvas;
     private final Toolbar toolbar;
 
+    // rendering
     private final WireframeMeshRenderer meshRenderer;
 
+    // camera
     private final CameraController cameraController;
 
     /*
@@ -71,6 +79,7 @@ public class Controller {
      */
 
     public void init() {
+        registerSolids();
         registerShapeOptions();
         registerToolbarActions();
         registerShapesPopupListener();
@@ -92,6 +101,16 @@ public class Controller {
 
     private void restoreToolbarFocus() {
         SwingUtilities.invokeLater(toolbar::requestFocusInWindow);
+    }
+
+    private void registerSolids() {
+        solids.add(new Arrow());
+        solids.add(new Cube());
+        solids.add(new Cone());
+        solids.add(new Sphere());
+        solids.add(Curve.coons());
+        solids.add(Curve.ferguson());
+        solids.add(Curve.bezier());
     }
 
     private void registerShapeOptions() {
@@ -116,9 +135,7 @@ public class Controller {
         toolbar.getResetButton().addActionListener(_ -> resetScene());
         toolbar.getShapesButton().addActionListener(_ -> showShapesMenu());
         toolbar.getCameraCheckbox().addActionListener(_ -> render());
-
         toolbar.getAxesCheckBox().addActionListener(_ -> render());
-
         toolbar.getShapeOptions().values().forEach(option -> option.addActionListener(_ -> render()));
     }
 
@@ -138,8 +155,19 @@ public class Controller {
         MouseAdapter mouse = new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                // TODO (cvičení 10): Umožněte výběr tělesa kliknutím a aktivní těleso
-                // zvýrazněte žlutou barvou.
+                Solid closestSolid = selectClosestSolid(
+                        e, cameraController.getCamera(), getProjection());
+
+                if (closestSolid == null) {
+                    return;
+                }
+                if (!selectedSolids.contains(closestSolid)) {
+                    selectedSolids.add(closestSolid);
+                } else {
+                    selectedSolids.remove(closestSolid);
+                }
+
+                render();
             }
 
             @Override
@@ -150,6 +178,66 @@ public class Controller {
 
         canvas.addMouseListener(mouse);
         canvas.addMouseMotionListener(mouse);
+    }
+
+    private Solid selectClosestSolid(MouseEvent mousePos, Camera camera, Mat4 projection) {
+        int width = canvas.getWidth();
+        int height = canvas.getHeight();
+
+        if (width <= 1 || height <= 1) {
+            return null;
+        }
+
+        // normalized device coordinates
+        double ndcX = 2.0 * mousePos.getX() / (width - 1) - 1.0;
+        double ndcY = 1.0 - 2.0 * mousePos.getY() / (height - 1);
+
+        // inverse matrix from camera view and projection
+        Mat4 inverseViewProjection = camera.getViewMatrix().mul(projection).inverse()
+                .orElseThrow(() -> new IllegalStateException("View-projection matrix is not invertible"));
+        Vec3D rayOrigin = new Point3D(ndcX, ndcY, 0.0).mul(inverseViewProjection)
+                .dehomog().orElseThrow(() -> new IllegalStateException("Near-plane point is at infinity"));
+        Vec3D farPoint = new Point3D(ndcX, ndcY, 1.0).mul(inverseViewProjection)
+                .dehomog().orElseThrow(() -> new IllegalStateException("Far-plane point is at infinity"));
+        Vec3D rayDirection = farPoint.sub(rayOrigin).normalized()
+                .orElseThrow(() -> new IllegalStateException("Pick ray has zero length"));
+
+        Solid closestSolid = null;
+        double closestDistance = Double.MAX_VALUE;
+
+        for (int i = 0; i < 4; i++) {
+            if (!isSolidVisible(i)) {
+                continue;
+            }
+
+            Solid solid = solids.get(i);
+            double distanceToSolid = solid.distanceToBoundingBox(getModelMatrix(i), rayOrigin, rayDirection);
+            if (distanceToSolid < closestDistance) {
+                closestDistance = distanceToSolid;
+                closestSolid = solid;
+            }
+        }
+
+        return closestSolid;
+    }
+
+    private boolean isSolidVisible(int index) {
+        return switch (index) {
+            case 0 -> toolbar.getArrowCheckBox().isSelected();
+            case 1 -> toolbar.getCubeCheckBox().isSelected();
+            case 2 -> toolbar.getConeCheckBox().isSelected();
+            case 3 -> toolbar.getSphereCheckBox().isSelected();
+            default -> false;
+        };
+    }
+
+    private Mat4 getModelMatrix(int index) {
+        return switch (index) {
+            case 1 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -0.85, 0.0));
+            case 2 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, 0.85, 0.0));
+            case 3 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.85, 0.0, 0.0));
+            default -> new Mat4Identity();
+        };
     }
 
     private void registerShapesPopupListener() {
@@ -172,56 +260,20 @@ public class Controller {
     }
 
     /*
-     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Rendering =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Rendering
+     * =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
      */
 
     private void render() {
         canvas.clear();
 
         Camera camera = cameraController.getCamera();
-        double aspect = (double) canvas.getWidth() / canvas.getHeight();
-        Mat4 projection = toolbar.getCameraCheckbox().isSelected()
-            ? new Mat4PerspRH(Math.toRadians(60.0), aspect, 0.1, 100.0)
-            : new Mat4OrthoRH(2.0 * aspect, 2.0, 0.1, 100.0);
+        Mat4 projection = getProjection();
 
-        // Draw the arrow only when its checkbox is selected.
-        if (toolbar.getArrowCheckBox().isSelected()) {
-            meshRenderer.renderTransformed(arrow, camera, projection, Color.white.getRGB());
-        }
+        renderSolids(camera, projection);
+        renderAxis(camera, projection);
+        renderCurves(camera, projection);
 
-        // Draw the cube only when its option in the Shapes menu is selected.
-        if (toolbar.getCubeCheckBox().isSelected()) {
-            // Rotate the cube 45 degrees around Z, then move it 0.85 units along negative
-            // Y.
-            Mat4 cubeModel = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -0.85, 0.0));
-            meshRenderer.renderTransformed(cube, cubeModel, camera, projection, Color.white.getRGB());
-        }
-
-        //Draw the cone only when its option in the Shapes menu is selected.
-        if(toolbar.getConeCheckBox().isSelected()) {
-            // Rotate the cone 45 degrees around Z, then move it 0.85 units along positive Y.
-            Mat4 coneModel = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, 0.85, 0.0));
-            meshRenderer.renderTransformed(cone, coneModel, camera, projection, Color.white.getRGB());
-        }
-
-        if(toolbar.getSphereCheckBox().isSelected()) {
-            Mat4 sphereModel = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.85, 0.0, 0.0));
-            meshRenderer.renderTransformed(sphere, sphereModel, camera, projection, Color.white.getRGB());
-        }
-
-        // TODO (cvičení 10): Aplikujte modelovací, pohledovou a projekční matici. Po
-        // perspektivním dělení převeďte vrcholy do NDC.
-        if (toolbar.getAxesCheckBox().isSelected()) {
-            meshRenderer.renderLine(new Point3D(-1.1, 0.0, 0.0), new Point3D(1.1, 0.0, 0.0), camera, projection,
-                    Color.red.getRGB());
-            meshRenderer.renderLine(new Point3D(0.0, -1.1, 0.0), new Point3D(0.0, 1.1, 0.0), camera, projection,
-                    Color.green.getRGB());
-            meshRenderer.renderLine(new Point3D(0.0, 0.0, -1.1), new Point3D(0.0, 0.0, 1.1), camera, projection,
-                    Color.blue.getRGB());
-        }
-
-        // TODO (cvičení 11): Vytvořte Fergusonovu, Bézierovu a Coonsovu kubiku pomocí
-        // třídy Cubic a čtyř řídicích bodů.
         // TODO (cvičení 11): Vzorkujte křivky pomocí compute(t) a sousední body
         // propojte úsečkami.
         // TODO (cvičení 11): Vytvořte bikubickou plochu ze 16 řídicích bodů a
@@ -233,18 +285,91 @@ public class Controller {
         canvas.repaint();
     }
 
+    private void renderSolids(Camera camera, Mat4 projection) {
+        int solidColor = Color.white.getRGB();
+        // Draw the arrow only when its checkbox is selected.
+        if (toolbar.getArrowCheckBox().isSelected()) {
+            Solid arrow = solids.get(0);
+            solidColor = getSolidColor(arrow);
+            meshRenderer.renderTransformed(arrow, camera, projection, solidColor);
+        }
+
+        // Draw the cube only when its option in the Shapes menu is selected.
+        if (toolbar.getCubeCheckBox().isSelected()) {
+            // Rotate the cube 45 degrees around Z, then move it 0.85 units along negative
+            // Y.
+            Solid cube = solids.get(1);
+            solidColor = getSolidColor(cube);
+            meshRenderer.renderTransformed(cube, getModelMatrix(1), camera, projection, solidColor);
+        }
+
+        // Draw the cone only when its option in the Shapes menu is selected.
+        if (toolbar.getConeCheckBox().isSelected()) {
+            // Rotate the cone 45 degrees around Z, then move it 0.85 units along positive
+            // Y.
+            Solid cone = solids.get(2);
+            solidColor = getSolidColor(cone);
+            meshRenderer.renderTransformed(solids.get(2), getModelMatrix(2), camera, projection, solidColor);
+        }
+
+        if (toolbar.getSphereCheckBox().isSelected()) {
+            Solid sphere = solids.get(3);
+            solidColor = getSolidColor(sphere);
+            meshRenderer.renderTransformed(solids.get(3), getModelMatrix(3), camera, projection, solidColor);
+        }
+    }
+
+    private Mat4 getProjection() {
+        double aspect = (double) canvas.getWidth() / canvas.getHeight();
+        return toolbar.getCameraCheckbox().isSelected()
+                ? new Mat4PerspRH(Math.toRadians(60.0), aspect, 0.1, 100.0)
+                : new Mat4OrthoRH(2.0 * aspect, 2.0, 0.1, 100.0);
+    }
+
+    private int getSolidColor(Solid s) {
+        int solidColor = selectedSolids.contains(s) ? SELECTED_SOLID_COLOR : SOLID_COLOR;
+        return solidColor;
+    }
+
+    private void renderAxis(Camera camera, Mat4 projection) {
+        if (toolbar.getAxesCheckBox().isSelected()) {
+            meshRenderer.renderLine(new Point3D(-1.1, 0.0, 0.0), new Point3D(1.1, 0.0, 0.0), camera, projection,
+                    Color.red.getRGB());
+            meshRenderer.renderLine(new Point3D(0.0, -1.1, 0.0), new Point3D(0.0, 1.1, 0.0), camera, projection,
+                    Color.green.getRGB());
+            meshRenderer.renderLine(new Point3D(0.0, 0.0, -1.1), new Point3D(0.0, 0.0, 1.1), camera, projection,
+                    Color.blue.getRGB());
+        }
+    }
+
+    private void renderCurves(Camera camera, Mat4 projection) {
+        if (toolbar.getCoonsCheckBox().isSelected()) {
+            meshRenderer.renderTransformed(solids.get(4), camera, projection, Color.white.getRGB());
+        }
+
+        if (toolbar.getFergusonCheckBox().isSelected()) {
+            meshRenderer.renderTransformed(solids.get(5), camera, projection, Color.white.getRGB());
+        }
+
+        if (toolbar.getBezierCheckBox().isSelected()) {
+            meshRenderer.renderTransformed(solids.get(6), camera, projection, Color.white.getRGB());
+        }
+    }
+
     private void resetScene() {
         toolbar.getShapeOptions().values().forEach(option -> option.setSelected(true));
         toolbar.getAxesCheckBox().setSelected(false);
 
-        // TODO (cvičení 10): Obnovte výchozí kameru, projekci a transformace těles.
-        selectedSolid = null;
+        selectedSolids.clear();
         cameraController.reset();
         toolbar.getCameraCheckbox().setSelected(true);
-        arrow = new Arrow();
-        cube = new Cube();
-        cone = new Cone();
-        sphere = new Sphere();
+        solids.set(0, new Arrow());
+        solids.set(1, new Cube());
+        solids.set(2, new Cone());
+        solids.set(3, new Sphere());
+        solids.set(4, Curve.coons());
+        solids.set(5, Curve.ferguson());
+        solids.set(6, Curve.bezier());
 
         render();
     }

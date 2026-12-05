@@ -30,7 +30,10 @@ public final class Toolbar extends JPanel {
     private final JPanel shapeOptionsPanel = new JPanel();
     private final Map<String, CheckBox> shapeOptions = new LinkedHashMap<>();
 
-    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Constructors -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
+    /*
+     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Constructors
+     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+     */
 
     public Toolbar() {
         super(new BorderLayout());
@@ -38,9 +41,8 @@ public final class Toolbar extends JPanel {
         setFocusable(true);
         setBackground(BACKGROUND);
         setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, DIVIDER),
-            BorderFactory.createEmptyBorder(10, 6, 4, 6)
-        ));
+                BorderFactory.createMatteBorder(0, 0, 1, 0, DIVIDER),
+                BorderFactory.createEmptyBorder(10, 6, 4, 6)));
 
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         controls.setOpaque(false);
@@ -58,7 +60,7 @@ public final class Toolbar extends JPanel {
 
         cameraCheckbox = new CheckBox("Perspektivní projekce");
         cameraCheckbox.setSelected(true);
-        
+
         cameraCheckbox.setToolTipText("Nastavení projekce");
         controls.add(cameraCheckbox);
 
@@ -69,6 +71,7 @@ public final class Toolbar extends JPanel {
         add(controls, BorderLayout.WEST);
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+
         resetButton = new Button("Reset");
         actions.setOpaque(false);
         actions.add(resetButton);
@@ -77,7 +80,10 @@ public final class Toolbar extends JPanel {
         shapesPopup = createShapesPopup();
     }
 
-    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- */
+    /*
+     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+     * =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+     */
 
     private JPopupMenu createShapesPopup() {
         JPopupMenu popup = new JPopupMenu();
@@ -88,9 +94,8 @@ public final class Toolbar extends JPanel {
         JPanel contents = new JPanel(new BorderLayout(0, 8));
         contents.setBackground(BACKGROUND);
         contents.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(DIVIDER),
-            BorderFactory.createEmptyBorder(12, 14, 12, 14)
-        ));
+                BorderFactory.createLineBorder(DIVIDER),
+                BorderFactory.createEmptyBorder(12, 14, 12, 14)));
 
         JLabel title = new JLabel("Zobrazované tvary");
         title.setForeground(Color.WHITE);
@@ -103,7 +108,10 @@ public final class Toolbar extends JPanel {
         return popup;
     }
 
-    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Setters -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
+    /*
+     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Setters
+     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+     */
 
     public void registerShapeOption(String shapeName) {
         CheckBox option = new CheckBox(shapeName);
@@ -112,7 +120,10 @@ public final class Toolbar extends JPanel {
         shapeOptionsPanel.revalidate();
     }
 
-    /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Getters -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
+    /*
+     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Getters
+     * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
+     */
 
     public Button getShapesButton() {
         return shapesButton;
@@ -148,6 +159,18 @@ public final class Toolbar extends JPanel {
 
     public CheckBox getSphereCheckBox() {
         return shapeOptions.get("Koule");
+    }
+
+    public CheckBox getCoonsCheckBox() {
+        return shapeOptions.get("Coonsova křivka");
+    }
+
+    public CheckBox getFergusonCheckBox() {
+        return shapeOptions.get("Fergusonova křivka");
+    }
+
+    public CheckBox getBezierCheckBox() {
+        return shapeOptions.get("Bézierova křivka");
     }
 
     @Override

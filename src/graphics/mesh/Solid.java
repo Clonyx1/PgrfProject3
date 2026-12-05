@@ -2,6 +2,8 @@ package graphics.mesh;
 
 import graphics.buffer.IndexBuffer;
 import graphics.buffer.VertexBuffer;
+import transforms.Mat4;
+import transforms.Vec3D;
 
 public abstract class Solid {
 
@@ -25,6 +27,45 @@ public abstract class Solid {
 
         this.vertexBuffer = vertexBuffer;
         this.indexBuffer = indexBuffer;
+    }
+
+    public double distanceToBoundingBox(Mat4 model, Vec3D rayOrigin, Vec3D rayDirection) {
+        double[] min = { Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE };
+        double[] max = { -Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE };
+
+        for (int i = 0; i < getVertexBuffer().size(); i++) {
+            Vec3D vertex = getVertexBuffer().get(i).mul(model).dehomog()
+                    .orElseThrow(() -> new IllegalStateException("Transformed vertex is at infinity"));
+            double[] coordinates = { vertex.getX(), vertex.getY(), vertex.getZ() };
+            for (int axis = 0; axis < 3; axis++) {
+                min[axis] = Math.min(min[axis], coordinates[axis]);
+                max[axis] = Math.max(max[axis], coordinates[axis]);
+            }
+        }
+
+        double[] origin = { rayOrigin.getX(), rayOrigin.getY(), rayOrigin.getZ() };
+        double[] direction = { rayDirection.getX(), rayDirection.getY(), rayDirection.getZ() };
+        double near = 0.0;
+        double far = Double.POSITIVE_INFINITY;
+
+        for (int axis = 0; axis < 3; axis++) {
+            if (Math.abs(direction[axis]) < 1e-12) {
+                if (origin[axis] < min[axis] || origin[axis] > max[axis]) {
+                    return Double.POSITIVE_INFINITY;
+                }
+                continue;
+            }
+
+            double first = (min[axis] - origin[axis]) / direction[axis];
+            double second = (max[axis] - origin[axis]) / direction[axis];
+            near = Math.max(near, Math.min(first, second));
+            far = Math.min(far, Math.max(first, second));
+            if (near > far) {
+                return Double.POSITIVE_INFINITY;
+            }
+        }
+
+        return far >= 0.0 ? near : Double.POSITIVE_INFINITY;
     }
 
     public IndexBuffer getIndexBuffer() {
