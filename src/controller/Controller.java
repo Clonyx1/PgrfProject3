@@ -205,7 +205,7 @@ public class Controller {
         Solid closestSolid = null;
         double closestDistance = Double.MAX_VALUE;
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < solids.size(); i++) {
             if (!isSolidVisible(i)) {
                 continue;
             }
@@ -227,6 +227,9 @@ public class Controller {
             case 1 -> toolbar.getCubeCheckBox().isSelected();
             case 2 -> toolbar.getConeCheckBox().isSelected();
             case 3 -> toolbar.getSphereCheckBox().isSelected();
+            case 4 -> toolbar.getCoonsCheckBox().isSelected();
+            case 5 -> toolbar.getFergusonCheckBox().isSelected();
+            case 6 -> toolbar.getBezierCheckBox().isSelected();
             default -> false;
         };
     }
@@ -236,6 +239,7 @@ public class Controller {
             case 1 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -0.85, 0.0));
             case 2 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, 0.85, 0.0));
             case 3 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.85, 0.0, 0.0));
+            case 4, 5, 6 -> new Mat4Transl(-2.0, 0.0, 0.0);
             default -> new Mat4Identity();
         };
     }
@@ -286,12 +290,10 @@ public class Controller {
     }
 
     private void renderSolids(Camera camera, Mat4 projection) {
-        int solidColor = Color.white.getRGB();
         // Draw the arrow only when its checkbox is selected.
         if (toolbar.getArrowCheckBox().isSelected()) {
             Solid arrow = solids.get(0);
-            solidColor = getSolidColor(arrow);
-            meshRenderer.renderTransformed(arrow, camera, projection, solidColor);
+            renderWithColor(arrow, 0, camera, projection);
         }
 
         // Draw the cube only when its option in the Shapes menu is selected.
@@ -299,8 +301,7 @@ public class Controller {
             // Rotate the cube 45 degrees around Z, then move it 0.85 units along negative
             // Y.
             Solid cube = solids.get(1);
-            solidColor = getSolidColor(cube);
-            meshRenderer.renderTransformed(cube, getModelMatrix(1), camera, projection, solidColor);
+            renderWithColor(cube, 1, camera, projection);
         }
 
         // Draw the cone only when its option in the Shapes menu is selected.
@@ -308,14 +309,12 @@ public class Controller {
             // Rotate the cone 45 degrees around Z, then move it 0.85 units along positive
             // Y.
             Solid cone = solids.get(2);
-            solidColor = getSolidColor(cone);
-            meshRenderer.renderTransformed(solids.get(2), getModelMatrix(2), camera, projection, solidColor);
+            renderWithColor(cone, 2, camera, projection);
         }
 
         if (toolbar.getSphereCheckBox().isSelected()) {
             Solid sphere = solids.get(3);
-            solidColor = getSolidColor(sphere);
-            meshRenderer.renderTransformed(solids.get(3), getModelMatrix(3), camera, projection, solidColor);
+            renderWithColor(sphere, 3, camera, projection);
         }
     }
 
@@ -331,6 +330,11 @@ public class Controller {
         return solidColor;
     }
 
+    private void renderWithColor(Solid solid, int index, Camera camera, Mat4 projection) {
+        int solidColor = getSolidColor(solid);
+        meshRenderer.renderTransformed(solid, getModelMatrix(index), camera, projection, solidColor);
+    }
+
     private void renderAxis(Camera camera, Mat4 projection) {
         if (toolbar.getAxesCheckBox().isSelected()) {
             meshRenderer.renderLine(new Point3D(-1.1, 0.0, 0.0), new Point3D(1.1, 0.0, 0.0), camera, projection,
@@ -344,15 +348,15 @@ public class Controller {
 
     private void renderCurves(Camera camera, Mat4 projection) {
         if (toolbar.getCoonsCheckBox().isSelected()) {
-            meshRenderer.renderTransformed(solids.get(4), camera, projection, Color.white.getRGB());
+            renderWithColor(solids.get(4), 4, camera, projection);
         }
 
         if (toolbar.getFergusonCheckBox().isSelected()) {
-            meshRenderer.renderTransformed(solids.get(5), camera, projection, Color.white.getRGB());
+            renderWithColor(solids.get(5), 5, camera, projection);
         }
 
         if (toolbar.getBezierCheckBox().isSelected()) {
-            meshRenderer.renderTransformed(solids.get(6), camera, projection, Color.white.getRGB());
+            renderWithColor(solids.get(6), 6, camera, projection);
         }
     }
 
