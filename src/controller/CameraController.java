@@ -15,6 +15,7 @@ public class CameraController extends MouseAdapter {
 
     private Camera camera;
     private Point lastPos;
+    private boolean mouseRotationEnabled = true;
     private final Canvas canvas;
     private final Runnable renderCallback;
     private final Mat4 projection;
@@ -57,7 +58,7 @@ public class CameraController extends MouseAdapter {
 
     @Override
     public void mouseDragged(MouseEvent e) {
-        if (lastPos == null) {
+        if (lastPos == null || !mouseRotationEnabled) {
             return;
         }
 
@@ -92,6 +93,10 @@ public class CameraController extends MouseAdapter {
 
     public Camera getCamera() {
         return camera;
+    }
+
+    public void setMouseRotationEnabled(boolean enabled) {
+        mouseRotationEnabled = enabled;
     }
 
     public Mat4 getProjection() {

@@ -4,6 +4,7 @@ import view.Canvas;
 import view.gui.Toolbar;
 
 import java.awt.Color;
+import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -46,7 +47,9 @@ public class Controller {
     private static final int SOLID_COLOR = Color.WHITE.getRGB();
     private static final int SELECTED_SOLID_COLOR = Color.YELLOW.getRGB();
     private List<Solid> solids = new ArrayList<>();
-    private List<Solid> selectedSolids = new ArrayList<>();
+    private Solid selectedSolid = null;
+    private final List<Vec3D> solidTranslations = new ArrayList<>();
+    private Point lastMousePos = null;
 
     // view
     private final Canvas canvas;
@@ -111,6 +114,9 @@ public class Controller {
         solids.add(Curve.coons());
         solids.add(Curve.ferguson());
         solids.add(Curve.bezier());
+        for (int i = 0; i < solids.size(); i++) {
+            solidTranslations.add(new Vec3D());
+        }
     }
 
     private void registerShapeOptions() {
@@ -161,18 +167,36 @@ public class Controller {
                 if (closestSolid == null) {
                     return;
                 }
-                if (!selectedSolids.contains(closestSolid)) {
-                    selectedSolids.add(closestSolid);
-                } else {
-                    selectedSolids.remove(closestSolid);
+                if (selectedSolid != closestSolid) {
+                    selectedSolid = closestSolid;
                 }
 
                 render();
             }
 
             @Override
+            public void mousePressed(MouseEvent e) {
+                if (selectedSolid != null && isMouseInside(e)) {
+                    lastMousePos = e.getPoint();
+                    cameraController.setMouseRotationEnabled(false);
+                }
+            }
+
+            @Override
             public void mouseDragged(MouseEvent e) {
-                // BONUS (cvičení 10): Umožněte transformaci aktivního tělesa tažením za gizmo.
+                if (selectedSolid == null || lastMousePos == null) {
+                    return;
+                }
+
+                translateSelectedSolid(lastMousePos, e);
+                lastMousePos = e.getPoint();
+                render();
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                lastMousePos = null;
+                cameraController.setMouseRotationEnabled(true);
             }
         };
 
@@ -188,19 +212,8 @@ public class Controller {
             return null;
         }
 
-        // normalized device coordinates
-        double ndcX = 2.0 * mousePos.getX() / (width - 1) - 1.0;
-        double ndcY = 1.0 - 2.0 * mousePos.getY() / (height - 1);
-
-        // inverse matrix from camera view and projection
-        Mat4 inverseViewProjection = camera.getViewMatrix().mul(projection).inverse()
-                .orElseThrow(() -> new IllegalStateException("View-projection matrix is not invertible"));
-        Vec3D rayOrigin = new Point3D(ndcX, ndcY, 0.0).mul(inverseViewProjection)
-                .dehomog().orElseThrow(() -> new IllegalStateException("Near-plane point is at infinity"));
-        Vec3D farPoint = new Point3D(ndcX, ndcY, 1.0).mul(inverseViewProjection)
-                .dehomog().orElseThrow(() -> new IllegalStateException("Far-plane point is at infinity"));
-        Vec3D rayDirection = farPoint.sub(rayOrigin).normalized()
-                .orElseThrow(() -> new IllegalStateException("Pick ray has zero length"));
+        Vec3D rayOrigin = getRayOrigin(mousePos, camera, width, height);
+        Vec3D rayDirection = getRayDirection(mousePos, camera, width, height);
 
         Solid closestSolid = null;
         double closestDistance = Double.MAX_VALUE;
@@ -235,13 +248,15 @@ public class Controller {
     }
 
     private Mat4 getModelMatrix(int index) {
-        return switch (index) {
+        Mat4 baseMatrix = switch (index) {
             case 1 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -0.85, 0.0));
             case 2 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, 0.85, 0.0));
             case 3 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.85, 0.0, 0.0));
             case 4, 5, 6 -> new Mat4Transl(-2.0, 0.0, 0.0);
             default -> new Mat4Identity();
         };
+
+        return baseMatrix.mul(new Mat4Transl(solidTranslations.get(index)));
     }
 
     private void registerShapesPopupListener() {
@@ -261,6 +276,81 @@ public class Controller {
                 restoreToolbarFocus();
             }
         });
+    }
+
+    private boolean isMouseInside(MouseEvent mousePos) {
+        if (selectedSolid == null) {
+            return false;
+        }
+
+        Camera camera = cameraController.getCamera();
+        int width = canvas.getWidth();
+        int height = canvas.getHeight();
+        Vec3D rayOrigin = getRayOrigin(mousePos, camera, width, height);
+        Vec3D rayDirection = getRayDirection(mousePos, camera, width, height);
+        int solidIndex = solids.indexOf(selectedSolid);
+
+        if (solidIndex < 0) {
+            return false;
+        }
+
+        double distance = selectedSolid.distanceToBoundingBox(
+                getModelMatrix(solidIndex), rayOrigin, rayDirection);
+        return Double.isFinite(distance);
+    }
+
+    private void translateSelectedSolid(Point previousPosition, MouseEvent currentPosition) {
+        int solidIndex = solids.indexOf(selectedSolid);
+        if (solidIndex < 0) {
+            return;
+        }
+
+        Camera camera = cameraController.getCamera();
+        int width = canvas.getWidth();
+        int height = canvas.getHeight();
+
+        Mat4 model = getModelMatrix(solidIndex);
+        Vec3D planePoint = new Point3D().mul(model).dehomog()
+                .orElseThrow(() -> new IllegalStateException("Selected solid center is at infinity"));
+        Vec3D planeNormal = camera.getViewVector().normalized()
+                .orElseThrow(() -> new IllegalStateException("Camera view vector is zero"));
+
+        MouseEvent previousEvent = new MouseEvent(
+                (java.awt.Component) canvas,
+                MouseEvent.MOUSE_DRAGGED,
+                System.currentTimeMillis(),
+                0,
+                previousPosition.x,
+                previousPosition.y,
+                0,
+                false);
+
+        Vec3D previousPoint = intersectDragPlane(previousEvent, camera, width, height, planePoint, planeNormal);
+        Vec3D currentPoint = intersectDragPlane(currentPosition, camera, width, height, planePoint, planeNormal);
+        Vec3D translation = currentPoint.sub(previousPoint);
+
+        solidTranslations.set(
+                solidIndex,
+                solidTranslations.get(solidIndex).add(translation));
+    }
+
+    private Vec3D intersectDragPlane(
+            MouseEvent mousePos,
+            Camera camera,
+            int width,
+            int height,
+            Vec3D planePoint,
+            Vec3D planeNormal) {
+        Vec3D rayOrigin = getRayOrigin(mousePos, camera, width, height);
+        Vec3D rayDirection = getRayDirection(mousePos, camera, width, height);
+        double denominator = rayDirection.dot(planeNormal);
+
+        if (Math.abs(denominator) < 1e-10) {
+            return rayOrigin;
+        }
+
+        double distance = planePoint.sub(rayOrigin).dot(planeNormal) / denominator;
+        return rayOrigin.add(rayDirection.mul(distance));
     }
 
     /*
@@ -290,13 +380,11 @@ public class Controller {
     }
 
     private void renderSolids(Camera camera, Mat4 projection) {
-        // Draw the arrow only when its checkbox is selected.
         if (toolbar.getArrowCheckBox().isSelected()) {
             Solid arrow = solids.get(0);
             renderWithColor(arrow, 0, camera, projection);
         }
 
-        // Draw the cube only when its option in the Shapes menu is selected.
         if (toolbar.getCubeCheckBox().isSelected()) {
             // Rotate the cube 45 degrees around Z, then move it 0.85 units along negative
             // Y.
@@ -304,7 +392,6 @@ public class Controller {
             renderWithColor(cube, 1, camera, projection);
         }
 
-        // Draw the cone only when its option in the Shapes menu is selected.
         if (toolbar.getConeCheckBox().isSelected()) {
             // Rotate the cone 45 degrees around Z, then move it 0.85 units along positive
             // Y.
@@ -326,7 +413,7 @@ public class Controller {
     }
 
     private int getSolidColor(Solid s) {
-        int solidColor = selectedSolids.contains(s) ? SELECTED_SOLID_COLOR : SOLID_COLOR;
+        int solidColor = selectedSolid == s ? SELECTED_SOLID_COLOR : SOLID_COLOR;
         return solidColor;
     }
 
@@ -360,11 +447,50 @@ public class Controller {
         }
     }
 
+    private Mat4 getInverseViewProjection(Camera camera, Mat4 projection) {
+        return camera.getViewMatrix().mul(projection).inverse()
+                .orElseThrow(() -> new IllegalStateException("View-projection matrix is not invertible"));
+    }
+
+    private Vec3D getRayOrigin(MouseEvent mousePos, Camera camera, int width, int height) {
+        double ndcX = getNdcX(mousePos, width);
+        double ndcY = getNdcY(mousePos, height);
+        Mat4 inverseViewProjection = getInverseViewProjection(camera, getProjection());
+
+        return new Point3D(ndcX, ndcY, 0.0).mul(inverseViewProjection)
+                .dehomog().orElseThrow(() -> new IllegalStateException("Near-plane point is at infinity"));
+    }
+
+    private Vec3D getFarPoint(MouseEvent mousePos, Camera camera, int width, int height) {
+        double ndcX = getNdcX(mousePos, width);
+        double ndcY = getNdcY(mousePos, height);
+        Mat4 inverseViewProjection = getInverseViewProjection(camera, getProjection());
+
+        return new Point3D(ndcX, ndcY, 1.0).mul(inverseViewProjection)
+                .dehomog().orElseThrow(() -> new IllegalStateException("Far-plane point is at infinity"));
+    }
+
+    private Vec3D getRayDirection(MouseEvent mousePos, Camera camera, int width, int height) {
+        Vec3D farPoint = getFarPoint(mousePos, camera, width, height);
+        Vec3D rayOrigin = getRayOrigin(mousePos, camera, width, height);
+
+        return farPoint.sub(rayOrigin).normalized()
+                .orElseThrow(() -> new IllegalStateException("Pick ray has zero length"));
+    }
+
+    private double getNdcX(MouseEvent mousePos, int width) {
+        return 2.0 * mousePos.getX() / (width - 1) - 1.0;
+    }
+
+    private double getNdcY(MouseEvent mousePos, int height) {
+        return 1.0 - 2.0 * mousePos.getY() / (height - 1);
+    }
+
     private void resetScene() {
         toolbar.getShapeOptions().values().forEach(option -> option.setSelected(true));
         toolbar.getAxesCheckBox().setSelected(false);
 
-        selectedSolids.clear();
+        selectedSolid = null;
         cameraController.reset();
         toolbar.getCameraCheckbox().setSelected(true);
         solids.set(0, new Arrow());
@@ -374,6 +500,9 @@ public class Controller {
         solids.set(4, Curve.coons());
         solids.set(5, Curve.ferguson());
         solids.set(6, Curve.bezier());
+        for (int i = 0; i < solidTranslations.size(); i++) {
+            solidTranslations.set(i, new Vec3D());
+        }
 
         render();
     }
