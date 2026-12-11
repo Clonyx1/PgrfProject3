@@ -49,7 +49,11 @@ public class Controller {
     private List<Solid> solids = new ArrayList<>();
     private Solid selectedSolid = null;
     private final List<Vec3D> solidTranslations = new ArrayList<>();
+    
     private Point lastMousePos = null;
+    
+    // rotation
+    private static final List<Character> AXIS_NAMES = List.of('X', 'Y', 'Z');
 
     // view
     private final Canvas canvas;
@@ -84,6 +88,7 @@ public class Controller {
     public void init() {
         registerSolids();
         registerShapeOptions();
+        registerRotationOptions();
         registerToolbarActions();
         registerShapesPopupListener();
         registerInputListeners();
@@ -100,6 +105,12 @@ public class Controller {
         toolbar.getShapesPopup().show(
                 toolbar.getShapesButton(), 0,
                 toolbar.getShapesButton().getHeight());
+    }
+
+    private void showRotationsMenu() {
+        toolbar.getRotationsPopup().show(
+                toolbar.getRotationsButton(), 0,
+                toolbar.getRotationsButton().getHeight());
     }
 
     private void restoreToolbarFocus() {
@@ -127,6 +138,14 @@ public class Controller {
         }
     }
 
+    private void registerRotationOptions(){
+        for(char c : AXIS_NAMES){
+            toolbar.registerRotationOption(c);
+        }
+
+        toolbar.getRotationOptions().get(AXIS_NAMES.getFirst()).setSelected(true);
+    }
+
     private void registerResetShortcut() {
         canvas.getInputMap(WHEN_IN_FOCUSED_WINDOW).put(getKeyStroke(VK_C, 0), "resetScene");
         canvas.getActionMap().put("resetScene", new AbstractAction() {
@@ -140,8 +159,9 @@ public class Controller {
     private void registerToolbarActions() {
         toolbar.getResetButton().addActionListener(_ -> resetScene());
         toolbar.getShapesButton().addActionListener(_ -> showShapesMenu());
+        toolbar.getRotationsButton().addActionListener(_ -> showRotationsMenu());
         toolbar.getCameraCheckbox().addActionListener(_ -> render());
-        toolbar.getAxesCheckBox().addActionListener(_ -> render());
+        toolbar.getAxisCheckBox().addActionListener(_ -> render());
         toolbar.getShapeOptions().values().forEach(option -> option.addActionListener(_ -> render()));
     }
 
@@ -423,7 +443,7 @@ public class Controller {
     }
 
     private void renderAxis(Camera camera, Mat4 projection) {
-        if (toolbar.getAxesCheckBox().isSelected()) {
+        if (toolbar.getAxisCheckBox().isSelected()) {
             meshRenderer.renderLine(new Point3D(-1.1, 0.0, 0.0), new Point3D(1.1, 0.0, 0.0), camera, projection,
                     Color.red.getRGB());
             meshRenderer.renderLine(new Point3D(0.0, -1.1, 0.0), new Point3D(0.0, 1.1, 0.0), camera, projection,
@@ -488,7 +508,7 @@ public class Controller {
 
     private void resetScene() {
         toolbar.getShapeOptions().values().forEach(option -> option.setSelected(true));
-        toolbar.getAxesCheckBox().setSelected(false);
+        toolbar.getAxisCheckBox().setSelected(false);
 
         selectedSolid = null;
         cameraController.reset();
