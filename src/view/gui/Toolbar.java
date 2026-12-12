@@ -33,7 +33,7 @@ public final class Toolbar extends JPanel {
     private final JPopupMenu shapesPopup;
     private final JPanel shapeOptionsPanel = new JPanel();
     private final Map<String, CheckBox> shapeOptions = new LinkedHashMap<>();
-
+    
     private final Button rotationsButton;
     private final JPopupMenu rotationsPopup;
     private final JPanel rotationOptionsPanel = new JPanel();

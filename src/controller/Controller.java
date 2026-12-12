@@ -169,6 +169,19 @@ public class Controller {
                     rotateSelectedSolid();
                     render();
                 }
+
+                if(e.getKeyCode() == KeyEvent.VK_ADD){
+                    //Will add absolute numbers
+                    //means +20% original size each increment
+                    scaleSelectedSolid(0.20);
+                    render();
+                }
+
+                if(e.getKeyCode() == KeyEvent.VK_SUBTRACT){
+                    //Will decrease selected solid size by 20% original size
+                    scaleSelectedSolid(-0.20);
+                    render();
+                }
             }
         });
 
@@ -352,6 +365,14 @@ public class Controller {
         }
 
         selectedSolid.rotate(rotation);
+    }
+
+    public void scaleSelectedSolid(double scaleAmount){
+        if(selectedSolid == null){
+            return;
+        }
+
+        selectedSolid.scaleAbsolute(scaleAmount);
     }
 
     /*
