@@ -164,6 +164,11 @@ public class Controller {
                 if (cameraController.handleKeyPressed(e.getKeyCode())) {
                     render();
                 }
+
+                if(e.getKeyCode() == KeyEvent.VK_R){
+                    rotateSelectedSolid();
+                    render();
+                }
             }
         });
 
@@ -291,11 +296,6 @@ public class Controller {
         int height = canvas.getHeight();
         Vec3D rayOrigin = getRayOrigin(mousePos, camera, width, height);
         Vec3D rayDirection = getRayDirection(mousePos, camera, width, height);
-        int solidIndex = solids.indexOf(selectedSolid);
-
-        if (solidIndex < 0) {
-            return false;
-        }
 
         double distance = selectedSolid.distanceToBoundingBox(
                 selectedSolid.getModel(), rayOrigin, rayDirection);
@@ -334,6 +334,26 @@ public class Controller {
         return rayOrigin.add(rayDirection.mul(distance));
     }
 
+    private void rotateSelectedSolid(){
+        if(selectedSolid == null){
+            return;
+        }
+
+        Vec3D rotation = new Vec3D();
+
+        if(toolbar.getXtoggleButton().isSelected()){
+            rotation = new Vec3D(Math.toRadians(5), 0, 0);
+        }
+        if(toolbar.getYtoggleButton().isSelected()){
+            rotation = new Vec3D(0, Math.toRadians(5), 0);
+        }
+        if(toolbar.getZtoggleButton().isSelected()){
+            rotation = new Vec3D(0, 0, Math.toRadians(5));
+        }
+
+        selectedSolid.rotate(rotation);
+    }
+
     /*
      * -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Rendering
      * =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -353,26 +373,22 @@ public class Controller {
     }
 
     private void renderSolids(Camera camera, Mat4 projection) {
-        if (toolbar.getArrowCheckBox().isSelected()) {
+        if (isSolidVisible(0)) {
             Solid arrow = solids.get(0);
             renderWithColor(arrow, camera, projection);
         }
 
-        if (toolbar.getCubeCheckBox().isSelected()) {
-            // Rotate the cube 45 degrees around Z, then move it 0.85 units along negative
-            // Y.
+        if (isSolidVisible(1)) {
             Solid cube = solids.get(1);
             renderWithColor(cube, camera, projection);
         }
 
-        if (toolbar.getConeCheckBox().isSelected()) {
-            // Rotate the cone 45 degrees around Z, then move it 0.85 units along positive
-            // Y.
+        if (isSolidVisible(2)) {
             Solid cone = solids.get(2);
             renderWithColor(cone, camera, projection);
         }
 
-        if (toolbar.getSphereCheckBox().isSelected()) {
+        if (isSolidVisible(3)) {
             Solid sphere = solids.get(3);
             renderWithColor(sphere, camera, projection);
         }
@@ -407,15 +423,15 @@ public class Controller {
     }
 
     private void renderCurves(Camera camera, Mat4 projection) {
-        if (toolbar.getCoonsCheckBox().isSelected()) {
+        if (isSolidVisible(4)) {
             renderWithColor(solids.get(4), camera, projection);
         }
 
-        if (toolbar.getFergusonCheckBox().isSelected()) {
+        if (isSolidVisible(5)) {
             renderWithColor(solids.get(5), camera, projection);
         }
 
-        if (toolbar.getBezierCheckBox().isSelected()) {
+        if (isSolidVisible(6)) {
             renderWithColor(solids.get(6), camera, projection);
         }
     }

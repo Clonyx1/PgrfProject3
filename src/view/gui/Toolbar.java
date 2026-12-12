@@ -16,6 +16,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JRadioButton;
+import javax.swing.JToggleButton;
 
 import view.gui.icons.ShapesIcon;
 
@@ -275,6 +276,18 @@ public final class Toolbar extends JPanel {
 
     public CheckBox getBezierCheckBox() {
         return shapeOptions.get("Bézierova křivka");
+    }
+
+    public JToggleButton getXtoggleButton(){
+        return rotationOptions.get('X');
+    }
+
+    public JToggleButton getYtoggleButton(){
+        return rotationOptions.get('Y');
+    }
+
+    public JToggleButton getZtoggleButton(){
+        return rotationOptions.get('Z');
     }
 
     @Override
