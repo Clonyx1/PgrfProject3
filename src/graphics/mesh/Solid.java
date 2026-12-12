@@ -4,6 +4,8 @@ import graphics.buffer.IndexBuffer;
 import graphics.buffer.VertexBuffer;
 import transforms.Mat4;
 import transforms.Mat4Identity;
+import transforms.Mat4RotXYZ;
+import transforms.Mat4Scale;
 import transforms.Mat4Transl;
 import transforms.Vec3D;
 
@@ -12,7 +14,9 @@ public abstract class Solid {
     private final IndexBuffer indexBuffer;
     private final VertexBuffer vertexBuffer;
     protected Mat4 model = new Mat4Identity();
-    private Vec3D translation = new Vec3D(0,0,0);
+    private Vec3D translation = new Vec3D(0, 0, 0);
+    private Vec3D rotation = new Vec3D(0, 0, 0);
+    private double scale = 1.0;
 
     protected Solid(VertexBuffer vertexBuffer, IndexBuffer indexBuffer) {
         if (vertexBuffer == null || indexBuffer == null) {
@@ -72,8 +76,24 @@ public abstract class Solid {
         return far >= 0.0 ? near : Double.POSITIVE_INFINITY;
     }
 
-    public void translate(Vec3D delta){
+    public void translate(Vec3D delta) {
         translation = translation.add(delta);
+    }
+
+    public void rotate(Vec3D delta) {
+        rotation = rotation.add(delta);
+    }
+
+    public void scalePercent(double scaleFactor) {
+        if(scaleFactor > 0){
+            scale *= scaleFactor;
+        }
+    }
+
+    public void scaleAbsolute(double scaleAmount) {
+        if (scale + scaleAmount >= 0) {
+            scale += scaleAmount;
+        }
     }
 
     public IndexBuffer getIndexBuffer() {
@@ -84,12 +104,14 @@ public abstract class Solid {
         return vertexBuffer;
     }
 
-    public Mat4 getModel(){
-        //return translated model
-        return model.mul(new Mat4Transl(translation));
+    public Mat4 getModel() {
+        // return transformed model
+        return new Mat4Scale(scale, scale, scale)
+                .mul(new Mat4RotXYZ(rotation.getX(), rotation.getY(), rotation.getZ()))
+                .mul(model).mul(new Mat4Transl(translation));
     }
 
-    public void setModel(Mat4 model){
+    public void setModel(Mat4 model) {
         this.model = model;
     }
 
