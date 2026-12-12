@@ -2,6 +2,8 @@ package graphics.mesh;
 
 import graphics.buffer.IndexBuffer;
 import graphics.buffer.VertexBuffer;
+import transforms.Mat4RotZ;
+import transforms.Mat4Transl;
 import transforms.Point3D;
 
 public class Sphere extends Solid {
@@ -15,6 +17,8 @@ public class Sphere extends Solid {
             new VertexBuffer(createVertices()),
             new IndexBuffer(createIndices())
         );
+
+        model = new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.85, 0.0, 0.0));
     }
 
     private static Point3D[] createVertices() {

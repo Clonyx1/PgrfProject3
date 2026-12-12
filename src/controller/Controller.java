@@ -4,7 +4,6 @@ import view.Canvas;
 import view.gui.Toolbar;
 
 import java.awt.Color;
-import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -28,11 +27,8 @@ import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.WireframeMeshRenderer;
 import transforms.Camera;
 import transforms.Mat4;
-import transforms.Mat4Identity;
 import transforms.Mat4OrthoRH;
 import transforms.Mat4PerspRH;
-import transforms.Mat4RotZ;
-import transforms.Mat4Transl;
 import transforms.Point3D;
 import transforms.Vec3D;
 
@@ -48,9 +44,8 @@ public class Controller {
     private static final int SELECTED_SOLID_COLOR = Color.YELLOW.getRGB();
     private List<Solid> solids = new ArrayList<>();
     private Solid selectedSolid = null;
-    private final List<Vec3D> solidTranslations = new ArrayList<>();
     
-    private Point lastMousePos = null;
+    private MouseEvent lastMousePos = null;
     
     // rotation
     private static final List<Character> AXIS_NAMES = List.of('X', 'Y', 'Z');
@@ -125,9 +120,6 @@ public class Controller {
         solids.add(Curve.coons());
         solids.add(Curve.ferguson());
         solids.add(Curve.bezier());
-        for (int i = 0; i < solids.size(); i++) {
-            solidTranslations.add(new Vec3D());
-        }
     }
 
     private void registerShapeOptions() {
@@ -190,6 +182,9 @@ public class Controller {
                 if (selectedSolid != closestSolid) {
                     selectedSolid = closestSolid;
                 }
+                else if(selectedSolid == closestSolid){
+                    selectedSolid = null;
+                }
 
                 render();
             }
@@ -197,7 +192,7 @@ public class Controller {
             @Override
             public void mousePressed(MouseEvent e) {
                 if (selectedSolid != null && isMouseInside(e)) {
-                    lastMousePos = e.getPoint();
+                    lastMousePos = e;
                     cameraController.setMouseRotationEnabled(false);
                 }
             }
@@ -209,7 +204,7 @@ public class Controller {
                 }
 
                 translateSelectedSolid(lastMousePos, e);
-                lastMousePos = e.getPoint();
+                lastMousePos = e;
                 render();
             }
 
@@ -244,7 +239,7 @@ public class Controller {
             }
 
             Solid solid = solids.get(i);
-            double distanceToSolid = solid.distanceToBoundingBox(getModelMatrix(i), rayOrigin, rayDirection);
+            double distanceToSolid = solid.distanceToBoundingBox(solid.getModel(), rayOrigin, rayDirection);
             if (distanceToSolid < closestDistance) {
                 closestDistance = distanceToSolid;
                 closestSolid = solid;
@@ -265,18 +260,6 @@ public class Controller {
             case 6 -> toolbar.getBezierCheckBox().isSelected();
             default -> false;
         };
-    }
-
-    private Mat4 getModelMatrix(int index) {
-        Mat4 baseMatrix = switch (index) {
-            case 1 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, -0.85, 0.0));
-            case 2 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.0, 0.85, 0.0));
-            case 3 -> new Mat4RotZ(Math.toRadians(45.0)).mul(new Mat4Transl(0.85, 0.0, 0.0));
-            case 4, 5, 6 -> new Mat4Transl(-2.0, 0.0, 0.0);
-            default -> new Mat4Identity();
-        };
-
-        return baseMatrix.mul(new Mat4Transl(solidTranslations.get(index)));
     }
 
     private void registerShapesPopupListener() {
@@ -315,52 +298,30 @@ public class Controller {
         }
 
         double distance = selectedSolid.distanceToBoundingBox(
-                getModelMatrix(solidIndex), rayOrigin, rayDirection);
+                selectedSolid.getModel(), rayOrigin, rayDirection);
         return Double.isFinite(distance);
     }
 
-    private void translateSelectedSolid(Point previousPosition, MouseEvent currentPosition) {
-        int solidIndex = solids.indexOf(selectedSolid);
-        if (solidIndex < 0) {
-            return;
-        }
-
+    private void translateSelectedSolid(MouseEvent lastMousePos, MouseEvent currentPosition) {
         Camera camera = cameraController.getCamera();
-        int width = canvas.getWidth();
-        int height = canvas.getHeight();
 
-        Mat4 model = getModelMatrix(solidIndex);
+        Mat4 model = selectedSolid.getModel();
         Vec3D planePoint = new Point3D().mul(model).dehomog()
                 .orElseThrow(() -> new IllegalStateException("Selected solid center is at infinity"));
         Vec3D planeNormal = camera.getViewVector().normalized()
                 .orElseThrow(() -> new IllegalStateException("Camera view vector is zero"));
 
-        MouseEvent previousEvent = new MouseEvent(
-                (java.awt.Component) canvas,
-                MouseEvent.MOUSE_DRAGGED,
-                System.currentTimeMillis(),
-                0,
-                previousPosition.x,
-                previousPosition.y,
-                0,
-                false);
-
-        Vec3D previousPoint = intersectDragPlane(previousEvent, camera, width, height, planePoint, planeNormal);
-        Vec3D currentPoint = intersectDragPlane(currentPosition, camera, width, height, planePoint, planeNormal);
+        Vec3D previousPoint = intersectDragPlane(lastMousePos, camera, planePoint, planeNormal);
+        Vec3D currentPoint = intersectDragPlane(currentPosition, camera, planePoint, planeNormal);
         Vec3D translation = currentPoint.sub(previousPoint);
 
-        solidTranslations.set(
-                solidIndex,
-                solidTranslations.get(solidIndex).add(translation));
+        selectedSolid.translate(translation);
+        render();
     }
 
-    private Vec3D intersectDragPlane(
-            MouseEvent mousePos,
-            Camera camera,
-            int width,
-            int height,
-            Vec3D planePoint,
-            Vec3D planeNormal) {
+    private Vec3D intersectDragPlane(MouseEvent mousePos,Camera camera, Vec3D planePoint, Vec3D planeNormal) {
+        int width = canvas.getWidth();
+        int height = canvas.getHeight();
         Vec3D rayOrigin = getRayOrigin(mousePos, camera, width, height);
         Vec3D rayDirection = getRayDirection(mousePos, camera, width, height);
         double denominator = rayDirection.dot(planeNormal);
@@ -388,40 +349,32 @@ public class Controller {
         renderAxis(camera, projection);
         renderCurves(camera, projection);
 
-        // TODO (cvičení 11): Vzorkujte křivky pomocí compute(t) a sousední body
-        // propojte úsečkami.
-        // TODO (cvičení 11): Vytvořte bikubickou plochu ze 16 řídicích bodů a
-        // vykreslete její síť pomocí compute(u, v).
-
-        // BONUS (cvičení 10): Zobrazte ve středu vybraného tělesa gizmo pro jeho
-        // posouvání, otáčení a změnu měřítka.
-
         canvas.repaint();
     }
 
     private void renderSolids(Camera camera, Mat4 projection) {
         if (toolbar.getArrowCheckBox().isSelected()) {
             Solid arrow = solids.get(0);
-            renderWithColor(arrow, 0, camera, projection);
+            renderWithColor(arrow, camera, projection);
         }
 
         if (toolbar.getCubeCheckBox().isSelected()) {
             // Rotate the cube 45 degrees around Z, then move it 0.85 units along negative
             // Y.
             Solid cube = solids.get(1);
-            renderWithColor(cube, 1, camera, projection);
+            renderWithColor(cube, camera, projection);
         }
 
         if (toolbar.getConeCheckBox().isSelected()) {
             // Rotate the cone 45 degrees around Z, then move it 0.85 units along positive
             // Y.
             Solid cone = solids.get(2);
-            renderWithColor(cone, 2, camera, projection);
+            renderWithColor(cone, camera, projection);
         }
 
         if (toolbar.getSphereCheckBox().isSelected()) {
             Solid sphere = solids.get(3);
-            renderWithColor(sphere, 3, camera, projection);
+            renderWithColor(sphere, camera, projection);
         }
     }
 
@@ -437,9 +390,9 @@ public class Controller {
         return solidColor;
     }
 
-    private void renderWithColor(Solid solid, int index, Camera camera, Mat4 projection) {
+    private void renderWithColor(Solid solid, Camera camera, Mat4 projection) {
         int solidColor = getSolidColor(solid);
-        meshRenderer.renderTransformed(solid, getModelMatrix(index), camera, projection, solidColor);
+        meshRenderer.renderTransformed(solid, solid.getModel(), camera, projection, solidColor);
     }
 
     private void renderAxis(Camera camera, Mat4 projection) {
@@ -455,15 +408,15 @@ public class Controller {
 
     private void renderCurves(Camera camera, Mat4 projection) {
         if (toolbar.getCoonsCheckBox().isSelected()) {
-            renderWithColor(solids.get(4), 4, camera, projection);
+            renderWithColor(solids.get(4), camera, projection);
         }
 
         if (toolbar.getFergusonCheckBox().isSelected()) {
-            renderWithColor(solids.get(5), 5, camera, projection);
+            renderWithColor(solids.get(5), camera, projection);
         }
 
         if (toolbar.getBezierCheckBox().isSelected()) {
-            renderWithColor(solids.get(6), 6, camera, projection);
+            renderWithColor(solids.get(6), camera, projection);
         }
     }
 
@@ -520,9 +473,6 @@ public class Controller {
         solids.set(4, Curve.coons());
         solids.set(5, Curve.ferguson());
         solids.set(6, Curve.bezier());
-        for (int i = 0; i < solidTranslations.size(); i++) {
-            solidTranslations.set(i, new Vec3D());
-        }
 
         render();
     }

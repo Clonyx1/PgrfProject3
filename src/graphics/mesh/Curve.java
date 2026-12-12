@@ -4,6 +4,7 @@ import graphics.buffer.IndexBuffer;
 import graphics.buffer.VertexBuffer;
 import transforms.Cubic;
 import transforms.Mat4;
+import transforms.Mat4Transl;
 import transforms.Point3D;
 
 public class Curve extends Solid {
@@ -13,6 +14,8 @@ public class Curve extends Solid {
         super(
                 new VertexBuffer(createVertices(cubic)),
                 new IndexBuffer(createIndices()));
+        
+        model = new Mat4Transl(-2.0, 0.0, 0.0);
     }
 
     public Curve(Mat4 basic, Point3D[] controlPoints) {

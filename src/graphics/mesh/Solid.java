@@ -3,12 +3,16 @@ package graphics.mesh;
 import graphics.buffer.IndexBuffer;
 import graphics.buffer.VertexBuffer;
 import transforms.Mat4;
+import transforms.Mat4Identity;
+import transforms.Mat4Transl;
 import transforms.Vec3D;
 
 public abstract class Solid {
 
     private final IndexBuffer indexBuffer;
     private final VertexBuffer vertexBuffer;
+    protected Mat4 model = new Mat4Identity();
+    private Vec3D translation = new Vec3D(0,0,0);
 
     protected Solid(VertexBuffer vertexBuffer, IndexBuffer indexBuffer) {
         if (vertexBuffer == null || indexBuffer == null) {
@@ -68,12 +72,25 @@ public abstract class Solid {
         return far >= 0.0 ? near : Double.POSITIVE_INFINITY;
     }
 
+    public void translate(Vec3D delta){
+        translation = translation.add(delta);
+    }
+
     public IndexBuffer getIndexBuffer() {
         return indexBuffer;
     }
 
     public VertexBuffer getVertexBuffer() {
         return vertexBuffer;
+    }
+
+    public Mat4 getModel(){
+        //return translated model
+        return model.mul(new Mat4Transl(translation));
+    }
+
+    public void setModel(Mat4 model){
+        this.model = model;
     }
 
 }
